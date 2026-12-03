@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RightSizer — Kubernetes requests & limits from real usage</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7-12-7V9z' fill='%23326ce5'/%3E%3Cpath d='M10 20l4-6 3 3 5-7' stroke='white' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+:root { --bg:#08162f; --bg2:#0d2147; --card:#0f2550; --line:#1e3a6e; --text:#e6eeff; --muted:#93a8d4; --blue:#4f8dff; --k8s:#326ce5; --sky:#7cc4ff; --orange:#ff9f43; --green:#34d399; --red:#ff6b6b; --yellow:#ffd166; --f:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace; }
+* { box-sizing:border-box; } html,body { margin:0; background:radial-gradient(1200px 600px at 80% -10%,#173a7a 0,transparent 60%),var(--bg); color:var(--text); font:14.5px/1.55 var(--f); min-height:100vh; }
+header { display:flex; align-items:center; gap:12px; padding:16px 32px; border-bottom:1px solid var(--line); }
+.logo { display:flex; align-items:center; gap:10px; font-weight:800; font-size:19px; } .logo span { color:var(--sky); }
+header a { margin-left:auto; color:var(--sky); text-decoration:none; font-weight:600; font-size:13.5px; }
+main { max-width:1380px; margin:0 auto; padding:28px 32px 60px; }
+h1 { font-size:clamp(26px,3.2vw,40px); margin:0 0 8px; letter-spacing:-.03em; line-height:1.1; } h1 span { color:var(--orange); }
+.lede { color:#c3d2f2; max-width:860px; margin:0 0 22px; }
+.card { background:linear-gradient(180deg,#112a5a,#0e2348); border:1px solid var(--line); border-radius:14px; padding:18px; }
+.policy { display:flex; flex-wrap:wrap; gap:18px 26px; align-items:end; }
+.policy label { display:grid; gap:4px; font-size:12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
+.policy input[type=range] { width:170px; accent-color:var(--orange); } .policy output { color:var(--text); font:600 13px var(--mono); text-transform:none; }
+.policy input[type=number] { width:96px; background:#0a1b3d; border:1px solid var(--line); color:var(--text); border-radius:8px; padding:6px 8px; font:13px var(--mono); }
+.toggle { display:flex !important; align-items:center; gap:8px; grid-auto-flow:column; } .toggle input { accent-color:var(--orange); width:18px; height:18px; }
+button, .btn { font:600 13px var(--f); color:var(--text); background:#163369; border:1px solid var(--line); border-radius:9px; padding:8px 14px; cursor:pointer; text-decoration:none; }
+button:hover, .btn:hover { border-color:var(--sky); } button:focus-visible, input:focus-visible { outline:2px solid var(--yellow); outline-offset:2px; }
+.grid { display:grid; gap:16px; margin-top:16px; } .g5 { grid-template-columns:repeat(5,minmax(0,1fr)); } .gm { grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); }
+.k { font-size:11.5px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.07em; }
+.v { font-size:27px; font-weight:800; letter-spacing:-.02em; margin-top:4px; } .v small { font-size:14px; color:var(--muted); font-weight:600; }
+.v .new { color:var(--green); } .h { color:var(--muted); font-size:12.5px; }
+.save { background:linear-gradient(135deg,#1d4ed8,#326ce5); border-color:#4f8dff; } .save .v { color:#fff; } .save .h { color:#dbe6ff; }
+.wl { display:grid; grid-template-columns:minmax(0,1fr) 130px 92px; gap:10px; align-items:center; padding:11px 10px; border-radius:10px; cursor:pointer; border:1px solid transparent; }
+.wl:hover { background:#13306a; } .wl.on { background:#163a7e; border-color:var(--blue); }
+.wl b { display:block; font-size:13.5px; } .wl .ns { color:var(--muted); font-size:11.5px; font-family:var(--mono); }
+.tags { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; }
+.tag { font:700 9.5px var(--f); letter-spacing:.04em; padding:2px 6px; border-radius:5px; background:#1b3a73; color:var(--sky); }
+.tag.high { background:rgba(255,107,107,.16); color:var(--red); } .tag.medium { background:rgba(255,209,102,.14); color:var(--yellow); }
+.mini { display:grid; gap:4px; } .mini div { height:7px; border-radius:4px; background:#1b3a73; position:relative; overflow:hidden; }
+.mini i { position:absolute; inset:0 auto 0 0; border-radius:4px; } .money { text-align:right; font:700 13px var(--mono); }
+.money.pos { color:var(--green); } .money.neg { color:var(--orange); }
+.list { max-height:640px; overflow:auto; margin:6px -6px 0; padding:0 6px; }
+.chart { width:100%; height:auto; display:block; } .chart .grid { stroke:#1a3566; } .chart .tick { fill:#8ea3cf; font:10px var(--f); }
+.legend { display:flex; flex-wrap:wrap; gap:12px; font-size:11.5px; color:var(--muted); margin:4px 0 12px; } .legend i { display:inline-block; width:14px; height:3px; margin-right:5px; vertical-align:middle; border-radius:2px; }
+.cmp { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:10px 0 14px; }
+.cmp div { background:#0b1d42; border:1px solid var(--line); border-radius:10px; padding:10px; } .cmp b { display:block; font:700 15px var(--mono); }
+.cmp span { font-size:11px; color:var(--muted); }
+.risk { border-left:3px solid var(--sky); padding:6px 10px; margin:6px 0; background:#0b1d42; border-radius:0 8px 8px 0; font-size:13px; }
+.risk.high { border-color:var(--red); } .risk.medium { border-color:var(--yellow); }
+pre { background:#06122a; border:1px solid var(--line); border-radius:10px; padding:12px; font:12.5px/1.5 var(--mono); color:#cfe0ff; overflow:auto; margin:8px 0 0; }
+.row { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-top:12px; }
+.note { color:var(--muted); font-size:12px; margin-top:10px; }
+footer { text-align:center; color:var(--muted); font-size:12.5px; padding:22px; border-top:1px solid var(--line); }
+@media (max-width:1000px) { .g5 { grid-template-columns:repeat(2,minmax(0,1fr)); } .gm { grid-template-columns:1fr; } main { padding:18px 14px 40px; } header { padding:14px; } .cmp { grid-template-columns:repeat(2,minmax(0,1fr)); } .wl { grid-template-columns:minmax(0,1fr) 84px; } .wl .mini { display:none; } }
+</style>
+</head>
+<body>
+<header><div class="logo"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2l12 7v14l-12 7-12-7V9z" fill="#326ce5"/><path d="M10 20l4-6 3 3 5-7" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>Right<span>Sizer</span></div>
+<a href="/api/sample.csv">sample CSV</a><a href="/docs" target="_blank" rel="noreferrer" style="margin-left:18px">API docs</a></header>
+<main>
+  <h1>Your pods ask for <span>2× what they use</span> — except the ones about to be OOMKilled.</h1>
+  <p class="lede">RightSizer reads real CPU and memory usage, weights recent samples more (like the Vertical Pod Autoscaler), and recommends requests and limits per container —
+  flagging OOM risk, CPU throttling, memory leaks and money you are paying for idle reservations.</p>
+  <section class="card policy" aria-label="Policy">
+    <label>safety margin <input type="range" id="margin" min="0" max="0.5" step="0.05" value="0.15" /><output id="marginv">15 %</output></label>
+    <label>recency half-life <input type="range" id="hl" min="2" max="168" step="2" value="24" /><output id="hlv">24 h</output></label>
+    <label>$ / vCPU-hour <input type="number" id="pc" value="0.0316" step="0.001" min="0" /></label>
+    <label>$ / GiB-hour <input type="number" id="pm" value="0.0042" step="0.0005" min="0" /></label>
+    <label class="toggle"><input type="checkbox" id="cl" /> recommend CPU limits</label>
+    <label class="btn" for="file" style="text-transform:none;letter-spacing:0;font-size:13px;color:var(--text)">upload usage CSV</label><input type="file" id="file" accept=".csv,text/csv" hidden />
+    <span class="h" id="src"></span>
+  </section>
+  <div id="out"></div>
+</main>
+<footer>RightSizer · recency-weighted percentiles (VPA-style) · prices are configurable assumptions · Python + FastAPI</footer>
+<script>
+/* Tiny dependency-free SVG charts shared by the dashboards. */
+const Charts = (() => {
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (parent) parent.appendChild(e); return e; };
+  const nice = (v) => { if (!isFinite(v) || v === 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(Math.abs(v)))); const f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; };
+  const fmt = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + "M" : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + "k" : Math.abs(v) >= 10 ? v.toFixed(0) : +v.toFixed(2) + "";
+  function frame(host, { width = 640, height = 220, pad = { l: 44, r: 12, t: 12, b: 26 } } = {}) {
+    host.innerHTML = "";
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, class: "chart", role: "img" }, host);
+    return { svg, width, height, pad, iw: width - pad.l - pad.r, ih: height - pad.t - pad.b };
+  }
+  function axes(f, yMin, yMax, labels, opts = {}) {
+    const g = el("g", { class: "axes" }, f.svg);
+    for (let i = 0; i <= 4; i++) {
+      const v = yMin + ((yMax - yMin) * i) / 4, y = f.pad.t + f.ih - (f.ih * i) / 4;
+      el("line", { x1: f.pad.l, x2: f.pad.l + f.iw, y1: y, y2: y, class: "grid" }, g);
+      el("text", { x: f.pad.l - 6, y: y + 4, "text-anchor": "end", class: "tick" }, g).textContent = (opts.yFmt || fmt)(v);
+    }
+    const n = labels.length, step = Math.max(1, Math.ceil(n / (opts.xTicks || 6)));
+    labels.forEach((l, i) => { if (i % step) return; const x = f.pad.l + (n <= 1 ? 0 : (f.iw * i) / (n - 1)); el("text", { x, y: f.height - 6, "text-anchor": "middle", class: "tick" }, g).textContent = l; });
+  }
+  /** series: [{name, values, color, area?, dash?}] ; marks: [{index, color, label}] ; bands: [{from,to,color}] */
+  function line(host, { labels, series, yMin, yMax, marks = [], bands = [], thresholds = [], ...opts }) {
+    const f = frame(host, opts);
+    const all = series.flatMap((s) => s.values.filter((v) => v != null && isFinite(v))).concat(thresholds.map((t) => t.value));
+    let lo = yMin ?? Math.min(0, ...all), hi = yMax ?? nice(Math.max(...all, 1) * 1.08);
+    if (hi <= lo) hi = lo + 1;
+    const n = labels.length;
+    const X = (i) => f.pad.l + (n <= 1 ? 0 : (f.iw * i) / (n - 1));
+    const Y = (v) => f.pad.t + f.ih - ((v - lo) / (hi - lo)) * f.ih;
+    bands.forEach((b) => el("rect", { x: X(b.from), y: f.pad.t, width: Math.max(2, X(b.to) - X(b.from)), height: f.ih, fill: b.color, class: "band" }, f.svg));
+    axes(f, lo, hi, labels, opts);
+    thresholds.forEach((t) => { el("line", { x1: f.pad.l, x2: f.pad.l + f.iw, y1: Y(t.value), y2: Y(t.value), stroke: t.color, "stroke-dasharray": "5 4", class: "thr" }, f.svg); if (t.label) el("text", { x: f.pad.l + f.iw - 4, y: Y(t.value) - 5, "text-anchor": "end", class: "tick", fill: t.color }, f.svg).textContent = t.label; });
+    series.forEach((s) => {
+      let d = "", started = false;
+      s.values.forEach((v, i) => { if (v == null || !isFinite(v)) { started = false; return; } d += `${started ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; started = true; });
+      if (s.area && d) { const idx = s.values.map((v, i) => (v == null ? -1 : i)).filter((i) => i >= 0); el("path", { d: `${d}L${X(idx[idx.length - 1])},${Y(lo)}L${X(idx[0])},${Y(lo)}Z`, fill: s.color, opacity: 0.14 }, f.svg); }
+      el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-dasharray": s.dash || "", "stroke-linejoin": "round", "stroke-linecap": "round" }, f.svg);
+    });
+    marks.forEach((m) => { el("line", { x1: X(m.index), x2: X(m.index), y1: f.pad.t, y2: f.pad.t + f.ih, stroke: m.color, "stroke-width": 1.5, "stroke-dasharray": "3 3" }, f.svg); if (m.label) el("text", { x: X(m.index) + 4, y: f.pad.t + 12, class: "tick", fill: m.color }, f.svg).textContent = m.label; });
+    return f.svg;
+  }
+  /** bars: [{label, value, color}] horizontal */
+  function hbars(host, bars, { width = 520, row = 26, labelW = 170, valueFmt = fmt } = {}) {
+    const height = bars.length * row + 6;
+    const f = frame(host, { width, height, pad: { l: labelW, r: 56, t: 4, b: 2 } });
+    const max = Math.max(...bars.map((b) => b.value), 1e-9);
+    bars.forEach((b, i) => {
+      const y = 4 + i * row;
+      el("text", { x: labelW - 8, y: y + row / 2 + 4, "text-anchor": "end", class: "tick lbl" }, f.svg).textContent = b.label.length > 26 ? b.label.slice(0, 25) + "…" : b.label;
+      el("rect", { x: labelW, y: y + 4, width: Math.max(2, (f.iw * b.value) / max), height: row - 10, rx: 3, fill: b.color }, f.svg);
+      el("text", { x: labelW + Math.max(2, (f.iw * b.value) / max) + 6, y: y + row / 2 + 4, class: "tick" }, f.svg).textContent = valueFmt(b.value);
+    });
+  }
+  return { line, hbars, fmt, el };
+})();
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let csv = null, data = null, sel = 0, timer = null;
+const money = (v) => (v < 0 ? "-$" : "$") + Math.abs(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
+async function run() {
+  const policy = { margin: +$("#margin").value, half_life_h: +$("#hl").value, set_cpu_limit: $("#cl").checked, price_vcpu_hour: +$("#pc").value || 0, price_gib_hour: +$("#pm").value || 0 };
+  $("#marginv").textContent = Math.round(policy.margin * 100) + " %"; $("#hlv").textContent = policy.half_life_h + " h";
+  try {
+    const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ csv, policy }) });
+    const b = await r.json(); if (!r.ok) throw new Error(b.detail || r.status);
+    data = b; $("#src").textContent = b.source; render();
+  } catch (e) { $("#src").textContent = "error: " + e.message; }
+}
+["margin", "hl", "pc", "pm", "cl"].forEach((id) => $("#" + id).addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(run, 180); }));
+$("#file").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 25e6) { $("#src").textContent = "file larger than 25 MB"; return; } csv = await f.text(); sel = 0; run(); };
+function render() {
+  const s = data.summary;
+  $("#out").innerHTML = `
+  <section class="grid g5">
+    <div class="card save"><div class="k">Monthly savings</div><div class="v">${money(s.savings_month)}</div><div class="h">${money(s.cost_month_now)} → ${money(s.cost_month_new)} / month (requests)</div></div>
+    <div class="card"><div class="k">CPU requested</div><div class="v">${s.cpu_requested_cores} <small>→</small> <span class="new">${s.cpu_recommended_cores}</span></div><div class="h">cores, all replicas</div></div>
+    <div class="card"><div class="k">Memory requested</div><div class="v">${s.mem_requested_gib} <small>→</small> <span class="new">${s.mem_recommended_gib}</span></div><div class="h">GiB, all replicas</div></div>
+    <div class="card"><div class="k">High risks</div><div class="v" style="color:${s.high_risks ? "var(--red)" : "var(--green)"}">${s.high_risks}</div><div class="h">OOM / throttling right now</div></div>
+    <div class="card"><div class="k">Containers</div><div class="v">${data.containers}</div><div class="h">${s.risks} findings in total</div></div>
+  </section>
+  <section class="grid gm">
+    <div class="card"><div class="k">Workloads — riskiest first</div><div class="list" id="list"></div></div>
+    <div class="card" id="detail"></div>
+  </section>`;
+  const maxC = Math.max(...data.workloads.map((w) => Math.max(w.current.req_cpu_m || 0, w.recommended.req_cpu_m)));
+  $("#list").innerHTML = data.workloads.map((w, i) => {
+    const sev = w.risks.find((r) => r.severity === "high") ? "high" : w.risks.find((r) => r.severity === "medium") ? "medium" : "";
+    return `<div class="wl ${i === sel ? "on" : ""}" data-i="${i}" tabindex="0" role="button" aria-label="${esc(w.key)}">
+      <div><b>${esc(w.workload)}</b><span class="ns">${esc(w.namespace)}/${esc(w.container)} · ×${w.replicas}</span>
+      <div class="tags">${w.risks.map((r) => `<span class="tag ${r.severity}">${r.kind.replace("_", " ")}</span>`).join("")}</div></div>
+      <div class="mini" title="CPU request now vs recommended"><div><i style="width:${(100 * (w.current.req_cpu_m || 0)) / maxC}%;background:#5b77b5"></i></div><div><i style="width:${(100 * w.recommended.req_cpu_m) / maxC}%;background:${sev === "high" ? "var(--red)" : "var(--orange)"}"></i></div></div>
+      <div class="money ${w.savings_month >= 0 ? "pos" : "neg"}">${w.savings_month >= 0 ? "−" : "+"}${money(Math.abs(w.savings_month)).replace("$", "$")}<br><span class="h" style="font-weight:400">/month</span></div></div>`;
+  }).join("");
+  document.querySelectorAll(".wl").forEach((el) => { const go = () => { sel = +el.dataset.i; document.querySelectorAll(".wl").forEach((x) => x.classList.toggle("on", x === el)); detail(); }; el.onclick = go; el.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
+  detail();
+}
+function detail() {
+  const w = data.workloads[sel], c = w.current, r = w.recommended, u = w.usage;
+  const labels = w.series.t.map((t) => new Date(t * 1000).toISOString().slice(5, 10));
+  $("#detail").innerHTML = `<div class="k">${esc(w.namespace)} / ${esc(w.workload)} / ${esc(w.container)}</div>
+    <div class="cmp"><div><span>CPU request</span><b>${c.req_cpu_m ?? "—"} → ${r.req_cpu_m}m</b></div><div><span>Memory request</span><b>${c.req_mem_mib ?? "—"} → ${r.req_mem_mib}Mi</b></div>
+    <div><span>Memory limit</span><b>${c.lim_mem_mib ?? "—"} → ${r.lim_mem_mib}Mi</b></div><div><span>QoS class</span><b style="font-size:13px">${c.qos} → ${r.qos}</b></div></div>
+    <div class="k">CPU (millicores) · P50 ${u.cpu_p50} · P90 ${u.cpu_p90} · P99 ${u.cpu_p99}</div><div id="cc"></div>
+    <div class="legend"><span><i style="background:#7cc4ff"></i>usage</span><span><i style="background:#93a8d4"></i>current request</span><span><i style="background:#ff6b6b"></i>current limit</span><span><i style="background:#34d399"></i>recommended</span></div>
+    <div class="k">Memory (MiB) · P50 ${u.mem_p50} · P99 ${u.mem_p99} · max ${u.mem_max}${u.mem_growth_mib_per_day > 5 ? ` · trend +${u.mem_growth_mib_per_day}/day` : ""}</div><div id="mc"></div>
+    ${w.risks.map((x) => `<div class="risk ${x.severity}"><b>${x.kind}</b> — ${esc(x.detail)}</div>`).join("") || '<div class="risk">No risks — current settings look healthy.</div>'}
+    <div class="row"><span class="k">kubectl patch / kustomize</span><button id="copy">Copy YAML</button></div><pre>${esc(w.patch)}</pre>
+    <p class="note">Cost uses requests × replicas × 730 h with the prices above (assumed, edit for your cloud). ${money(w.cost_month_now)} → ${money(w.cost_month_new)} per month.</p>`;
+  const th = (now, lim, rec) => [now && { value: now, color: "#93a8d4", label: "request" }, lim && { value: lim, color: "#ff6b6b", label: "limit" }, { value: rec, color: "#34d399", label: "recommended" }].filter(Boolean);
+  Charts.line($("#cc"), { labels, width: 700, height: 190, xTicks: 7, series: [{ color: "#7cc4ff", values: w.series.cpu, area: true, width: 1.4 }], thresholds: th(c.req_cpu_m, c.lim_cpu_m, r.req_cpu_m) });
+  Charts.line($("#mc"), { labels, width: 700, height: 190, xTicks: 7, series: [{ color: "#ffd166", values: w.series.mem, area: true, width: 1.4 }], thresholds: th(c.req_mem_mib, c.lim_mem_mib, r.req_mem_mib) });
+  $("#copy").onclick = () => navigator.clipboard.writeText(w.patch).then(() => ($("#copy").textContent = "Copied ✓"), () => ($("#copy").textContent = "Copy blocked"));
+}
+run();
+</script>
+</body>
+</html>
